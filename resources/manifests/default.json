@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "resource_set": "zeta-agent-default",
+  "generation": 1,
+  "resources": [
+    {
+      "id": "prompt.system.default",
+      "kind": "prompt",
+      "path": "resources/prompts/system/default.md"
+    },
+    {
+      "id": "policy.runtime.default",
+      "kind": "policy",
+      "path": "resources/policies/default.json"
+    }
+  ]
+}

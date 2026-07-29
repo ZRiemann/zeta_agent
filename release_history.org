@@ -1,0 +1,9 @@
+#+TITLE: zeta_agent Release History
+
+* v0.1.0
+
+- Bootstrap the ZetaX C++20-first agent repository.
+- Add a minimal provider-neutral Agent Loop and typed tool registry.
+- Add canonical resource metadata and storage boundaries.
+- Add ZetaX build integration through zeta_forge and zpp.
+- Add English and Chinese architecture documentation.

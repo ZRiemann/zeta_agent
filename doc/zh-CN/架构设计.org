@@ -1,0 +1,397 @@
+#+TITLE: zeta_agent 总体架构设计
+#+STARTUP: indent
+
+* 1. 项目定位
+
+=zeta_agent= 是 ZetaX 中面向个人 Agent 的 C++20 First 应用子项目。它负责 Agent
+控制平面和产品相关业务逻辑，不负责训练模型，也不把第三方推理引擎直接复制进仓库。
+
+首阶段目标是建立一套可嵌入、可审计、模型提供方无关的本地 Agent Runtime，覆盖：
+
+- 有预算上限的 Agent Loop；
+- 类型化工具注册、调用和结果回注；
+- 模型 Provider 抽象；
+- Prompt、Policy、Skill、Knowledge、Memory、Session 和 Artifact 的资源模型；
+- 运行事件、审批、审计和可观测性边界；
+- 本地模型服务和云模型服务的统一适配位置；
+- 后续 MCP、RAG、长期记忆和受控执行的扩展位置。
+
+=v0.1.0= 是主体架构和最小可编译骨架，不宣称已经具备完整个人助理能力。
+
+* 2. ZetaX 仓库所有权
+
+** 2.1 zsa
+
+=zsa= 是部署与运维真相源，负责：
+
+- 主机、位置和网络拓扑；
+- 服务部署、升级、回滚和健康检查；
+- 主机侧配置渲染和 Secret 分发；
+- Vector、ClickStack、OpenTelemetry 等可观测性编排；
+- 进程隔离、容器或其他 Sandbox 的部署策略。
+
+=zeta_agent= 不新增独立远程部署框架，也不保存主机私钥、模型 API Key 或个人数据。
+当服务进入可部署阶段，在 =zsa/deploy/zeta_agent/= 中增加相应编排。
+
+** 2.2 zpp
+
+=zpp= 是所有 ZetaX 子项目优先使用的 C++ 基础框架，负责：
+
+- 日志与服务生命周期；
+- JSON、网络、NNG、并发和监控等可复用封装；
+- 可被多个 =zeta_*= 项目复用的模型 Provider、MCP、HTTP、SQLite 或 Sandbox 基础包装；
+- 面向应用的稳定 C++ 生命周期接口。
+
+=zeta_agent= 在新增第三方依赖或通用包装前必须先检查 =zpp=。通用能力应先进入
+=zpp=，Agent 特有策略和业务编排保留在本仓库。
+
+** 2.3 zeta_agent
+
+本仓库拥有：
+
+- Agent Loop 状态机和预算策略；
+- Agent 领域模型；
+- Tool Registry、Tool Policy 和 Agent Tool Adapter；
+- Agent Resource Catalog、Snapshot 和运行时注入策略；
+- Memory、Knowledge、Planning、Reflection 的 Agent 语义；
+- Provider 能力选择和 Agent 侧协议归一化；
+- 个人 Agent 产品集成。
+
+* 3. 总体架构
+
+#+begin_src text
+┌──────────────────────────────────────────────────────────────────────┐
+│                        Host / Product Layer                          │
+│ CLI / Qt / Service API / Identity / User Consent / Scheduling       │
+└───────────────────────────────┬──────────────────────────────────────┘
+                                │
+┌───────────────────────────────▼──────────────────────────────────────┐
+│                       zeta_agent Runtime                             │
+│                                                                      │
+│  ┌──────────────┐  ┌──────────────┐  ┌───────────────────────────┐  │
+│  │ Agent Loop   │  │ Run Policy   │  │ Approval / Audit / Trace  │  │
+│  └──────┬───────┘  └──────────────┘  └───────────────────────────┘  │
+│         │                                                            │
+│  ┌──────▼───────┐  ┌──────────────┐  ┌───────────────────────────┐  │
+│  │ Tool Registry│  │ Resource Mgr │  │ Memory / Knowledge / RAG  │  │
+│  └──────┬───────┘  └──────┬───────┘  └───────────────────────────┘  │
+│         │                 │                                          │
+│  ┌──────▼─────────────────▼───────────────────────────────────────┐  │
+│  │ Provider-neutral canonical models and runtime events           │  │
+│  └──────────────────────────────┬─────────────────────────────────┘  │
+└─────────────────────────────────┼────────────────────────────────────┘
+                                  │
+           ┌──────────────────────┼───────────────────────┐
+           │                      │                       │
+┌──────────▼─────────┐  ┌─────────▼─────────┐  ┌─────────▼──────────┐
+│ Model Providers    │  │ Native/MCP Tools  │  │ Resource Backends  │
+│ llama-server       │  │ C++ / stdio / HTTP│  │ file/SQLite/vector │
+│ Ollama/mistral.rs  │  │ host approvals    │  │ external services  │
+│ cloud APIs         │  │ controlled exec   │  │                    │
+└────────────────────┘  └───────────────────┘  └────────────────────┘
+#+end_src
+
+推理服务属于数据平面；Agent Loop、资源选择、工具审批和审计属于控制平面。两者通过
+=model_provider= 边界解耦，防止 Agent Runtime 与某个模型 SDK、量化格式或 GPU 后端绑定。
+
+* 4. Agent Loop
+
+** 4.1 状态流
+
+#+begin_src text
+created
+  -> preparing
+  -> model_call
+  -> completed
+       or
+     tool_requested
+       -> policy_check
+       -> approval
+       -> tool_running
+       -> tool_result
+       -> model_call
+
+任何阶段都可以进入 failed、cancelled 或 budget_exhausted。
+#+end_src
+
+=v0.1.0= 实现同步、顺序工具调用的最小循环：
+
+1. 构造 Provider-neutral 请求；
+2. 附加已注册工具 Schema；
+3. 调用模型 Provider；
+4. 无 Tool Call 时返回最终结果；
+5. 有 Tool Call 时查找并执行工具；
+6. 将 Tool Result 作为结构化消息回注；
+7. 在模型轮数或工具调用预算内继续。
+
+首版有意保持顺序执行。未来只有在计划图明确证明步骤互不依赖时，才由 Planning 层并行执行，
+避免模型一次返回多个 Tool Call 就隐式引入共享状态竞争。
+
+** 4.2 生命周期和所有权
+
+- =agent_runtime= 非拥有地引用 =model_provider= 和 =tool_registry=；宿主保证其生命周期覆盖运行。
+- 单次 Run 独占自己的可变消息历史、计数器和取消状态。
+- Provider、Tool 和 Resource Backend 自己声明线程安全语义。
+- Tool Registry 返回 =shared_ptr= 快照，防止调用期间工具对象被销毁。
+- 所有外部输入都在 Provider、Tool、Resource 和协议边界验证。
+
+* 5. 模型 Provider
+
+=model_provider= 只暴露归一化请求和响应，不暴露 OpenAI、Anthropic、Ollama 或本地推理引擎类型。
+
+计划中的 Provider：
+
+- OpenAI-compatible HTTP；
+- Anthropic Messages；
+- Ollama；
+- llama-server；
+- mistral.rs；
+- 测试用确定性 Provider。
+
+可复用的 HTTP、SSE、JSON、重试和认证基础能力应优先进入 =zpp=。本仓库只保留 Provider
+协议映射、能力选择和 Agent 语义。
+
+Provider 能力需要显式报告，例如：
+
+- Streaming；
+- Tool Calling；
+- Structured Output；
+- Reasoning Summary；
+- Vision/Audio；
+- Embedding/Rerank；
+- Context Length 和 Token 计数。
+
+Agent 不能只根据 Provider 名称假设某个具体模型支持全部能力。
+
+* 6. 工具与审批
+
+工具分为：
+
+- Native C++ Tool；
+- zpp 通用 Tool Adapter；
+- MCP Tool；
+- HTTP/Service Tool；
+- 受控进程或 Sandbox Tool。
+
+模型可见的 Tool Schema 不是授权边界。完整调用顺序为：
+
+#+begin_src text
+model proposal
+  -> schema validation
+  -> capability policy
+  -> host approval when required
+  -> execution backend
+  -> bounded result
+  -> audit event
+  -> model-visible tool result
+#+end_src
+
+=v0.1.0= 只提供注册、查找、调用和预算骨架。Approval、Capability Policy、MCP 和 Sandbox
+将在后续里程碑增加。默认安全策略应是未知能力拒绝、敏感能力要求审批。
+
+* 7. 资源管理设计
+
+资源管理参考 =zeta_trader= 数据管理中的分层原则：先定义稳定的 canonical model，再接入
+存储、传输和外部系统适配；不能让底层第三方类型进入公共领域模型。
+
+** 7.1 资源是什么
+
+Canonical resource 包含：
+
+- 稳定 =resource_id=；
+- =resource_kind=；
+- Tenant/User/Workspace/Session/Agent Scope；
+- Generation 和 Content Hash；
+- Source URI 和 Provenance；
+- Media Type；
+- 结构化 Metadata；
+- 规范化 Content。
+
+初始 Kind：Prompt、Policy、Skill、Tool Descriptor、Knowledge、Memory、Session、Artifact。
+
+** 7.2 资源如何存储或传输
+
+存储和协议属于 Adapter：
+
+#+begin_src text
+canonical resource
+  -> resource_store
+     -> file
+     -> SQLite
+     -> object storage
+     -> remote service
+
+canonical resource event
+  -> protocol adapter
+     -> local queue
+     -> NNG
+     -> HTTP/MCP
+#+end_src
+
+=zeta_agent/resource= 不依赖 SQLite、Qdrant、MCP 或某个向量库的类型。通用存储包装若可被其他
+ZetaX 项目复用，应进入 =zpp=。
+
+** 7.3 低频目录与高频事件分离
+
+与行情低频 Session Snapshot 和高频 Tick 分离相同，Agent 资源也分两条路径：
+
+- 低频 Resource Catalog：Prompt、Policy、Skill、Knowledge Manifest、模型配置和版本；
+- 高频 Run Event Stream：Model Call、Tool Call、Tool Result、Approval、Token Usage 和状态转换。
+
+禁止把每个运行事件都重写进资源目录，也禁止把可变 Session Event 当作静态 Prompt 文件。
+
+** 7.4 不可变 Snapshot
+
+每次 Agent Run 在开始阶段解析一个不可变 Resource Snapshot：
+
+#+begin_src text
+manifest generation N
+  + scoped overrides
+  + user/session resources
+  -> validated snapshot N
+  -> one Agent Run
+#+end_src
+
+运行中资源更新生成 =N+1=，不原地修改已被消费的 Snapshot。这样可以审计“某次回答使用了哪一版
+Prompt、Policy、Skill 和 Knowledge”。
+
+** 7.5 仓库资源目录
+
+#+begin_src text
+resources/
+├── manifests/       资源集合及版本声明
+├── prompts/         经评审的默认 Prompt
+├── policies/        与主机无关的默认策略
+├── skills/          后续：小型、版本化 Skill 定义
+└── knowledge/       后续：Manifest 或小型审核源，不放大型索引
+#+end_src
+
+API Key、个人记忆、私有文档、向量索引、运行 Session 和主机状态不能提交到仓库。
+
+* 8. Memory 和 Knowledge
+
+Memory 与 Knowledge 分离：
+
+- Memory 表达 Agent 与用户运行过程中形成的状态和经验；
+- Knowledge 表达外部来源、可引用和可重新索引的事实资料。
+
+后续流水线：
+
+#+begin_src text
+source
+  -> loader
+  -> normalizer
+  -> splitter
+  -> embedding/index adapter
+  -> scoped retrieval
+  -> rerank
+  -> cited context
+#+end_src
+
+Embedding、Vector Index 和 Rerank 都通过接口接入。首个本地实现优先考虑 SQLite 元数据加可替换向量后端，
+不在业务层复制通用数据库包装。
+
+* 9. 审计和可观测性
+
+沿用 zeta_trader 的双日志思路：
+
+- =logs/zeta_agent.runtime.log=：面向人工排查的滚动文本日志；
+- =logs/zeta_agent.important.jsonl=：较小的结构化重要事件流。
+
+重要事件至少包含：service、node、run_id、session_id、agent_id、component、action、outcome、elapsed、
+provider、model、tool、resource_generation 和错误码。Prompt、Secret、完整 Tool 参数和私人文档默认不写日志。
+
+采集保持进程外：业务进程写本地日志，zsa 管理 Vector/ClickStack/OpenTelemetry 转发。Agent Runtime
+不直接耦合部署端可观测性服务。
+
+* 10. 配置与部署
+
+仓库中的 =doc/server.json= 是本地开发配置草案，描述 Resource Manifest、Run Budget 和日志路径。
+生产配置由 zsa 根据主机、用户、模型服务和 Secret 状态渲染。
+
+部署目标初步分为：
+
+- 个人工作站：Agent Host + 本地 llama-server/Ollama；
+- 家庭或办公服务器：Agent Host + 独立模型服务 + 向量存储；
+- 混合模式：本地工具和资源，远程模型 Provider；
+- 移动/桌面 UI：只连接 Agent Host，不持有核心长期状态。
+
+* 11. 安全边界
+
+- 模型输出始终是不可信建议；
+- Tool 参数和 Resource 内容都按外部输入处理；
+- Secret 由宿主或 zsa 注入，不进入 Prompt、日志和仓库；
+- 文件、网络、Shell、代码执行和凭据访问必须经过 Capability Policy；
+- 默认子进程不是强 Sandbox；强隔离由 zsa 部署容器、WASM、microVM 或专用执行服务；
+- Session、Memory 和 Knowledge 必须进行作用域过滤，避免跨用户召回；
+- 每次工具执行记录建议、审批、实际执行能力和结果，不能只记录模型意图。
+
+* 12. 构建与依赖
+
+- C++ 标准固定为 C++20；
+- 使用目标化 CMake；
+- 通过 =zeta_forge deps= 安装共享第三方依赖；
+- 通过 =find_package(zpp CONFIG REQUIRED)= 使用 zpp；
+- 本仓库不维护重复 Conan 依赖图；
+- =zbuild.py= 只负责本项目构建入口，公共构建逻辑来自 zeta_forge；
+- 新依赖需要先确认 zeta_forge 是否已有，并判断包装是否应进入 zpp。
+
+* 13. 测试策略
+
+- Agent Loop 使用确定性 Fake Provider 和 Fake Tool；
+- 测试 Tool Schema 传递、结果回注、预算、取消和错误；
+- Provider Contract Test 使用录制或本地 Mock HTTP，不在单元测试调用真实云服务；
+- Resource Store Contract Test 对每个 Backend 复用同一套行为测试；
+- 安全测试覆盖路径逃逸、Secret 泄露、跨 Scope 召回、重复 Tool Call 和审批绕过；
+- 集成测试单独验证本地模型服务、MCP Server 和 zsa 部署配置。
+
+* 14. 里程碑
+
+** M0 - Repository scaffold（本次）
+
+- ZetaX 构建和版本结构；
+- 最小同步 Agent Loop；
+- Tool Registry；
+- canonical Resource 接口；
+- CLI Smoke Host；
+- 单元测试和总体设计文档。
+
+** M1 - Provider runtime
+
+- OpenAI-compatible Provider；
+- SSE Streaming、取消、超时和重试；
+- llama-server/Ollama Contract Test；
+- Provider Capability 描述。
+
+** M2 - Tool and MCP
+
+- JSON Schema 参数校验；
+- Capability Policy 和 Approval Service；
+- MCP Client/Host；
+- 结构化 Audit Event。
+
+** M3 - Resource, Memory and Knowledge
+
+- Manifest Loader 和不可变 Snapshot；
+- File/SQLite Resource Store；
+- Session Event Store；
+- Embedding/Retrieval/Rerank 接口；
+- 引用与 Grounding。
+
+** M4 - Personal agent product
+
+- 长期记忆策略；
+- Planning/Reflection；
+- 定时任务和宿主 UI；
+- zsa 部署、自检和可观测性模板；
+- 受控执行后端。
+
+* 15. 当前明确不做
+
+- 在 zeta_agent 仓库训练或维护模型权重；
+- 复制 llama.cpp、mistral.rs 或其他第三方源码；
+- 绕过 zeta_forge 建立独立依赖安装流程；
+- 在业务仓库实现新的远程部署框架；
+- 将模型生成文本当作授权；
+- 在没有强隔离时执行不可信代码；
+- 在 v0.1.0 提前实现分布式工作流引擎。

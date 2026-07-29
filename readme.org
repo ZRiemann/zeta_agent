@@ -1,0 +1,52 @@
+#+STARTUP: indent
+#+TITLE: zeta_agent
+
+* zeta_agent - C++ First Agent Runtime
+
+[[file:./doc/en/readme.org][English Documentation]] | [[file:./doc/zh-CN/readme.org][中文文档]]
+
+=zeta_agent= is the ZetaX application repository for a C++20-first, model-provider-neutral,
+tool-using, resource-aware, and auditable personal agent runtime.
+
+The project follows ZetaX ownership boundaries:
+
+- =zpp= owns reusable C++ infrastructure and third-party wrappers.
+- =zsa= owns deployment, host topology, secrets distribution, and operational automation.
+- =zeta_agent= owns agent-specific runtime behavior, resource models, provider adapters,
+  tool orchestration, memory policy, and product integration.
+
+The initial =v0.1.0= branch is an architecture scaffold. It contains a minimal synchronous
+Agent Loop, typed provider/tool boundaries, a resource-management model, a build entry,
+unit tests, resource-layout examples, and the overall design document.
+
+** Quick start
+
+#+begin_src sh
+cd "$ZETAX_ROOT/zeta_forge"
+./zbuild.py deps --BUILD_TYPE=Debug --install
+
+cd "$ZETAX_ROOT/zpp"
+./zbuild.py --BUILD_TYPE=Debug --no-tests --no-examples --install
+
+cd "$ZETAX_ROOT/zeta_agent"
+./zbuild.py --BUILD_TYPE=Debug
+./zbuild.py run --BUILD_TYPE=Debug zeta_agent_cli
+#+end_src
+
+** Directory structure
+
+- =builder/= : zeta_agent-specific ZetaX build entry logic
+- =doc/en/= : primary English documentation
+- =doc/zh-CN/= : Simplified Chinese documentation
+- =include/zeta_agent/= : public C++ interfaces
+- =resources/= : source-controlled default resource manifests, prompts, and policies
+- =src/core/= : agent runtime implementation
+- =src/zeta_agent_cli/= : local smoke-test host application
+- =tests/= : deterministic unit and integration tests
+
+** Current boundaries
+
+- No model SDK or inference engine is embedded in =v0.1.0=.
+- Provider adapters will consume local or remote services through reusable =zpp= interfaces.
+- Deployment scripts do not belong in this repository; they will be added under =zsa/deploy=.
+- The checked-in resources are development defaults, not host secrets or private user data.

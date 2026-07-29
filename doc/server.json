@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "zeta_agent": {
+    "resources": {
+      "manifest": "resources/manifests/default.json"
+    },
+    "runtime": {
+      "max_model_rounds": 8,
+      "max_tool_calls": 16
+    },
+    "observability": {
+      "runtime_log": "logs/zeta_agent.runtime.log",
+      "important_log": "logs/zeta_agent.important.jsonl"
+    }
+  }
+}

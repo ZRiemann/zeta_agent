@@ -1,0 +1,9 @@
+#+TITLE: zeta_agent 发布历史
+
+* v0.1.0
+
+- 初始化 ZetaX C++20 First Agent 仓库。
+- 增加与模型提供方解耦的最小 Agent Loop 和类型化工具注册表。
+- 增加 canonical resource 元数据和存储边界。
+- 接入 zeta_forge 与 zpp 构建约定。
+- 增加中英文总体架构文档。

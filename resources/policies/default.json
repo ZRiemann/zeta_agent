@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "runtime": {
+    "max_model_rounds": 8,
+    "max_tool_calls": 16
+  },
+  "tools": {
+    "default_decision": "require_approval",
+    "allow_read_only_without_approval": false
+  }
+}

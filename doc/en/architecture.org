@@ -1,0 +1,73 @@
+#+TITLE: zeta_agent Architecture
+#+STARTUP: indent
+
+* 1. Purpose
+
+=zeta_agent= is the ZetaX C++20-first application repository for a personal agent runtime.
+It owns the agent control plane, not model training or embedded third-party inference sources.
+The initial release establishes a provider-neutral Agent Loop, typed tools, canonical resource
+models, audit boundaries, and clear integration points for MCP, memory, RAG, approvals, and
+controlled execution.
+
+* 2. ZetaX ownership
+
+- =zsa= owns deployment topology, host automation, secret distribution, and observability
+  orchestration.
+- =zpp= owns reusable C++ infrastructure and third-party wrappers shared by ZetaX projects.
+- =zeta_agent= owns agent-specific state machines, resource policy, provider mapping, tool
+  orchestration, memory semantics, and product integration.
+
+Before adding a dependency or reusable wrapper locally, inspect =zpp= and =zeta_forge=. Remote
+deployment logic belongs under =zsa/deploy/zeta_agent= when the service is ready.
+
+* 3. Runtime layers
+
+#+begin_src text
+Host / Product
+  -> Agent Loop / Run Policy / Approval / Audit
+     -> Tool Registry / Resource Manager / Memory / Knowledge
+        -> canonical provider-neutral models
+           -> model providers / MCP tools / storage adapters
+#+end_src
+
+Inference is a data-plane service. The Agent Loop, resource selection, authorization, and audit
+form the control plane. They communicate through stable C++ interfaces.
+
+* 4. Agent Loop
+
+The initial synchronous loop forwards tool schemas, calls a model provider, executes registered
+tools sequentially, appends structured tool results, and repeats within explicit model-round and
+tool-call budgets. A run owns its mutable conversation state. The host owns provider, tool, and
+resource backend lifetimes.
+
+Parallel execution will be introduced only through an explicit dependency-aware planning layer.
+
+* 5. Resource management
+
+The resource design follows the same separation used by the zeta_trader data architecture:
+canonical domain data is independent of storage and wire adapters.
+
+A resource has a stable identifier, kind, scope, generation, content hash, provenance, media type,
+metadata, and normalized content. A run consumes an immutable resource snapshot. Catalog updates
+create a new generation instead of mutating an active snapshot.
+
+Low-frequency catalog resources such as prompts, policies, skills, and knowledge manifests are
+separate from high-frequency run events such as model calls, tool calls, approvals, token usage,
+and state transitions.
+
+* 6. Security and observability
+
+Model output and tool/resource content are untrusted input. Sensitive tools require capability
+policy and host approval. Secrets are injected by the host or zsa and are excluded from source,
+prompts, and logs.
+
+Runtime text logs and important structured JSONL events remain local. zsa owns external Vector,
+ClickStack, and OpenTelemetry collection. A normal subprocess is not considered a strong sandbox.
+
+* 7. Delivery milestones
+
+- M0: repository scaffold, minimal Agent Loop, tools, resource interfaces, CLI, tests, design.
+- M1: OpenAI-compatible providers, streaming, cancellation, retries, capability reporting.
+- M2: schema validation, approval, audit, and MCP.
+- M3: immutable resource snapshots, file/SQLite stores, memory, RAG, citations.
+- M4: personal-agent workflows, planning, scheduling, UI integration, zsa deployment, sandboxing.

@@ -1,0 +1,11 @@
+/build/
+/build-*/
+/compile_commands.json
+/.cache/
+/.idea/
+/.vscode/
+*.user
+*.suo
+*.swp
+*.tmp
+logs/

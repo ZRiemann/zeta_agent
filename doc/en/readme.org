@@ -1,0 +1,7 @@
+#+TITLE: zeta_agent Documentation
+
+* Documentation
+
+- [[file:architecture.org][Architecture]]
+- [[file:../../release_history.org][Release history]]
+- [[file:../../resources/readme.org][Resource layout]]

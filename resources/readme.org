@@ -1,0 +1,26 @@
+#+TITLE: zeta_agent Resource Layout
+
+* Purpose
+
+This directory contains source-controlled development defaults. It must not contain API
+keys, personal memory, private documents, machine-specific deployment state, or generated
+indexes.
+
+* Layout
+
+- =manifests/= : versioned resource-set declarations
+- =prompts/= : reviewed prompt resources
+- =policies/= : host-independent policy defaults
+
+Future =skills/= and =knowledge/= directories may contain manifests or small reviewed
+sources. Large corpora, embeddings, indexes, runtime sessions, and secrets belong in
+host-managed storage selected by deployment configuration.
+
+* Resource invariants
+
+- Every runtime resource has a stable identifier, kind, scope, revision, provenance, and
+  content hash.
+- Canonical resource metadata is independent of storage and transport implementations.
+- A run consumes an immutable resource snapshot. Reloading creates a new generation rather
+  than mutating the active snapshot.
+- High-frequency run events and low-frequency resource catalog updates are stored separately.
