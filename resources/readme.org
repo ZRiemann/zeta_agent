@@ -24,3 +24,7 @@ host-managed storage selected by deployment configuration.
 - A run consumes an immutable resource snapshot. Reloading creates a new generation rather
   than mutating the active snapshot.
 - High-frequency run events and low-frequency resource catalog updates are stored separately.
+
+* Current build contract
+
+See [[file:../BUILD.org][Unified build entry, defaults and verification scope]].

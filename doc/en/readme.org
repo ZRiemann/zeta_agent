@@ -5,3 +5,7 @@
 - [[file:architecture.org][Architecture]]
 - [[file:../../release_history.org][Release history]]
 - [[file:../../resources/readme.org][Resource layout]]
+
+* Current build contract
+
+See [[file:../../BUILD.org][Unified build entry, defaults and verification scope]].

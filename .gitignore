@@ -9,3 +9,9 @@
 *.swp
 *.tmp
 logs/
+
+# Python build-entry caches
+__pycache__/
+*.py[cod]
+
+**/.vorg.db

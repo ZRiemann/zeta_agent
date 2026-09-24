@@ -1,0 +1,21 @@
+#+TITLE: zeta_agent build entry
+
+* Unified build entry
+The root entry uses =./zbuild.py <command> [deliverable ...] --profile release|debug=.
+The profile defaults to =release=. Run =./zbuild.py list= for targets and capabilities,
+and append =--dry-run= to inspect scope without executing. Unsupported actions fail.
+=check= performs non-mutating source/compiler checks; =test= prepares and runs native
+correctness suites. =run= requires an existing output; =dev= builds and runs (or
+uses the application's native watcher). Arguments after =--= are forwarded without
+logging. Cleanup affects the owning native engineering unit and selected profile;
+the plan names affected sibling outputs. Installations, data and shared caches stay intact.
+Host preparation and deployment are separate operations.
+
+Default build/run: =zeta_agent_cli=. =dev= is one build and foreground run,
+not a watcher. Tests build =agent_runtime_tests= and execute CTest. There is no
+public install capability until a scoped install rule exists.
+#+begin_src sh
+./zbuild.py build
+./zbuild.py test --profile debug
+./zbuild.py run -- "Describe the current scaffold."
+#+end_src

@@ -1,5 +1,15 @@
 #+TITLE: zeta_agent 发布历史
 
+* v0.2.0
+
+- 用 Forge project/deliverable CLI 替换旧构建命令解析器。
+- 在 =BUILD.org= 记录 build、test、run、profile 与产物范围。
+- 更新依赖安装说明并忽略生成的 Python 缓存。
+- 旧 =./zbuild.py --BUILD_TYPE=Debug= 改为 =./zbuild.py build --profile debug=；
+  旧 =./zbuild.py run --BUILD_TYPE=Debug zeta_agent_cli= 改为
+  =./zbuild.py run --profile debug zeta_agent_cli=。
+- 本次提交未重新运行构建或测试。
+
 * v0.1.0
 
 - 初始化 ZetaX C++20 First Agent 仓库。

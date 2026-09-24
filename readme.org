@@ -23,14 +23,14 @@ unit tests, resource-layout examples, and the overall design document.
 
 #+begin_src sh
 cd "$ZETAX_ROOT/zeta_forge"
-./zbuild.py deps --BUILD_TYPE=Debug --install
+./zbuild.py install deps --profile debug
 
 cd "$ZETAX_ROOT/zpp"
-./zbuild.py --BUILD_TYPE=Debug --no-tests --no-examples --install
+./zbuild.py install --profile debug
 
 cd "$ZETAX_ROOT/zeta_agent"
-./zbuild.py --BUILD_TYPE=Debug
-./zbuild.py run --BUILD_TYPE=Debug zeta_agent_cli
+./zbuild.py build --profile debug
+./zbuild.py run --profile debug zeta_agent_cli
 #+end_src
 
 ** Directory structure
@@ -50,3 +50,7 @@ cd "$ZETAX_ROOT/zeta_agent"
 - Provider adapters will consume local or remote services through reusable =zpp= interfaces.
 - Deployment scripts do not belong in this repository; they will be added under =zsa/deploy=.
 - The checked-in resources are development defaults, not host secrets or private user data.
+
+* Current build contract
+
+See [[file:BUILD.org][Unified build entry, defaults and verification scope]].

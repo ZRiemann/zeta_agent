@@ -1,5 +1,15 @@
 #+TITLE: zeta_agent Release History
 
+* v0.2.0
+
+- Replace the legacy build parser with the Forge project and deliverable CLI.
+- Document build, test, run, profiles, and output scope in =BUILD.org=.
+- Update dependency setup guidance and ignore generated Python caches.
+- Migrate =./zbuild.py --BUILD_TYPE=Debug= to =./zbuild.py build --profile debug=;
+  migrate =./zbuild.py run --BUILD_TYPE=Debug zeta_agent_cli= to
+  =./zbuild.py run --profile debug zeta_agent_cli=.
+- Builds and tests were not rerun for this commit.
+
 * v0.1.0
 
 - Bootstrap the ZetaX C++20-first agent repository.
