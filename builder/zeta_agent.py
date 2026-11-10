@@ -6,6 +6,7 @@ from pathlib import Path
 from zeta_forge.build_cli import Product, Project, Request
 from zeta_forge.cmake_builder import CMakeProjectBuilder, CommonBuildArgs, cmake_bool
 from zeta_forge.cmake_engine import CMAKE_ACTIONS, CMakeEngine
+from zeta_forge.cmake_run import CMakeRunTarget
 from zeta_forge.config import load_repo_config
 
 
@@ -100,7 +101,11 @@ def project(script_path: Path) -> Project:
         args = ZetaAgentBuildArgs(request.cmake_profile, build_tests=request.action == "test")
         return ZetaAgentBuilder(script_path=script_path, repo_config=config, args=args)
 
-    engine = CMakeEngine(root, factory, names, test_targets=lambda _: ("agent_runtime_tests",))
+    engine = CMakeEngine(
+        root, factory, names,
+        test_targets=lambda _: ("agent_runtime_tests",),
+        run_targets={name: CMakeRunTarget(name) for name in names},
+    )
     return Project(
         "zeta_agent",
         (Product(names[0], "cmake", "Agent CLI", (*CMAKE_ACTIONS, "run", "dev")),),

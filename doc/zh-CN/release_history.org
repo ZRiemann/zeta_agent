@@ -1,5 +1,14 @@
 #+TITLE: zeta_agent 发布历史
 
+** v0.2.1 - 2026-11-10T01:46:38Z
+:PROPERTIES:
+:CUSTOM_ID: v0.2.1
+:END:
+
+- 在 Forge CMake 引擎中显式注册 CLI 运行目标。
+- 记录运行元数据、配置刷新和进程行为。
+- 本次提交未重新运行构建或测试。
+
 * v0.2.0
 
 - 用 Forge project/deliverable CLI 替换旧构建命令解析器。

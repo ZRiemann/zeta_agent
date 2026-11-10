@@ -19,3 +19,12 @@ public install capability until a scoped install rule exists.
 ./zbuild.py test --profile debug
 ./zbuild.py run -- "Describe the current scaffold."
 #+end_src
+
+* Explicit run registration
+=zeta_agent_cli= is explicitly registered in the project adapter. Native
+=add_run_target()= supplies its path/default arguments/cwd through generated
+=.zeta-run= metadata; no source scanning is used. After a Forge update, refresh
+an existing configured tree without compiling with =cmake -S . -B build/Release=
+(or =build/Debug=). =run= never configures/builds implicitly; =dev= still builds
+before launching. Foreground output, inherited environment and Ctrl-C handling
+use the shared Forge process owner.

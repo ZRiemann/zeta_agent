@@ -1,5 +1,14 @@
 #+TITLE: zeta_agent Release History
 
+** v0.2.1 - 2026-11-10T01:46:38Z
+:PROPERTIES:
+:CUSTOM_ID: v0.2.1
+:END:
+
+- Register the CLI run target explicitly with the Forge CMake engine.
+- Document run metadata, configuration refresh, and process behavior.
+- Builds and tests were not rerun for this commit.
+
 * v0.2.0
 
 - Replace the legacy build parser with the Forge project and deliverable CLI.
