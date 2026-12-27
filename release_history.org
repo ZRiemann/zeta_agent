@@ -1,5 +1,13 @@
 #+TITLE: zeta_agent Release History
 
+** v0.3.0 - 2026-12-27T16:03:01Z
+:PROPERTIES:
+:CUSTOM_ID: v0.3.0
+:END:
+
+- Use zeta_forge v2.0.0 workspace checks and CMake arguments. Install Forge dependencies and zpp v2.0.0 under the same root for each profile.
+- Debug and Release rejected zpp 1.6.0. Runtime unit tests passed in both profiles. The CLI was not launched.
+
 ** v0.2.1 - 2026-11-10T01:46:38Z
 :PROPERTIES:
 :CUSTOM_ID: v0.2.1

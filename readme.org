@@ -21,12 +21,15 @@ unit tests, resource-layout examples, and the overall design document.
 
 ** Quick start
 
+Use zeta_forge v2.0.0 and zpp v2.0.0 under the same [[file:BUILD.org][installation root]].
+For Release, replace =debug= with =release= in every command.
+
 #+begin_src sh
 cd "$ZETAX_ROOT/zeta_forge"
 ./zbuild.py install deps --profile debug
 
 cd "$ZETAX_ROOT/zpp"
-./zbuild.py install --profile debug
+./zbuild.py install zpp --profile debug
 
 cd "$ZETAX_ROOT/zeta_agent"
 ./zbuild.py build --profile debug

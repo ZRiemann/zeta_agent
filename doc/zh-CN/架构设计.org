@@ -331,7 +331,8 @@ provider、model、tool、resource_generation 和错误码。Prompt、Secret、�
 - C++ 标准固定为 C++20；
 - 使用目标化 CMake；
 - 通过 =zeta_forge deps= 安装共享第三方依赖；
-- 通过 =find_package(zpp CONFIG REQUIRED)= 使用 zpp；
+- [[file:../../BUILD.org][构建基线]]采用 zeta_forge v2.0.0 和 zpp v2.0.0。Forge 按当前配置选择安装目录，
+  通过 =forge_find_package(zpp 2.0.0)= 加载已安装的 =zpp::zpp= 目标；
 - 本仓库不维护重复 Conan 依赖图；
 - =zbuild.py= 只负责本项目构建入口，公共构建逻辑来自 zeta_forge；
 - 新依赖需要先确认 zeta_forge 是否已有，并判断包装是否应进入 zpp。

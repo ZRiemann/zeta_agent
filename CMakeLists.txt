@@ -38,7 +38,8 @@ if(ZETA_CMAKE_UTIL_DIR AND EXISTS "${ZETA_CMAKE_UTIL_DIR}/common.cmake")
     include("${ZETA_CMAKE_UTIL_DIR}/common.cmake")
 endif()
 
-find_package(zpp CONFIG REQUIRED)
+include("${CMAKE_INSTALL_PREFIX}/lib/cmake/zeta_deps/ForgePackages.cmake")
+forge_find_package(zpp 2.0.0)
 
 add_subdirectory(src)
 

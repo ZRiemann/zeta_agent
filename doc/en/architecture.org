@@ -11,6 +11,10 @@ controlled execution.
 
 * 2. ZetaX ownership
 
+The [[file:../../BUILD.org][build baseline]] pairs zeta_forge v2.0.0 with zpp v2.0.0. Forge selects
+the dependency prefix for the active profile. CMake resolves the installed
+=zpp::zpp= target with =forge_find_package(zpp 2.0.0)=.
+
 - =zsa= owns deployment topology, host automation, secret distribution, and observability
   orchestration.
 - =zpp= owns reusable C++ infrastructure and third-party wrappers shared by ZetaX projects.

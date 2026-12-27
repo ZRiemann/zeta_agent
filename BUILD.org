@@ -1,5 +1,13 @@
 #+TITLE: zeta_agent build entry
 
+* Native dependencies
+
+Use zeta_forge v2.0.0 and zpp v2.0.0. Install Forge =deps=, then the
+zpp core package for the selected profile before configuring the CLI.
+=ZETA_INSTALL_ROOT= defaults to =~/.local/zetax=. The build selects
+=<root>/Release= or =<root>/Debug= and resolves =zpp::zpp= through
+=forge_find_package(zpp 2.0.0)=. See the [[file:readme.org::*Quick start][Debug example]].
+
 * Unified build entry
 The root entry uses =./zbuild.py <command> [deliverable ...] --profile release|debug=.
 The profile defaults to =release=. Run =./zbuild.py list= for targets and capabilities,
@@ -23,8 +31,8 @@ public install capability until a scoped install rule exists.
 * Explicit run registration
 =zeta_agent_cli= is explicitly registered in the project adapter. Native
 =add_run_target()= supplies its path/default arguments/cwd through generated
-=.zeta-run= metadata; no source scanning is used. After a Forge update, refresh
-an existing configured tree without compiling with =cmake -S . -B build/Release=
-(or =build/Debug=). =run= never configures/builds implicitly; =dev= still builds
+=.zeta-run= metadata; no source scanning is used. After migrating from a flat installation,
+refresh the selected build tree with =./zbuild.py build --profile release=
+or =./zbuild.py build --profile debug=. =run= never configures/builds implicitly; =dev= still builds
 before launching. Foreground output, inherited environment and Ctrl-C handling
 use the shared Forge process owner.
