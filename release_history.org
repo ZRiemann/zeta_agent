@@ -1,5 +1,14 @@
 #+TITLE: zeta_agent Release History
 
+** v0.4.0 - 2026-12-28T06:30:21Z
+:PROPERTIES:
+:CUSTOM_ID: v0.4.0
+:END:
+
+- Move the manuals and consolidate the English documentation entry point.
+- Preserve provider, tool authorization, resource snapshot, and verification design.
+- Staged whitespace checked. No builds or runtime tests ran for this release commit.
+
 ** v0.3.0 - 2026-12-27T16:03:01Z
 :PROPERTIES:
 :CUSTOM_ID: v0.3.0

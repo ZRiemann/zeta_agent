@@ -1,0 +1,154 @@
+#+TITLE: zeta_agent Architecture
+#+STARTUP: indent
+
+* 1. Purpose
+
+=zeta_agent= is the ZetaX C++20-first application repository for a personal agent runtime.
+It owns the agent control plane, not model training or embedded third-party inference sources.
+The initial release establishes a provider-neutral Agent Loop, typed tools, canonical resource
+models, audit boundaries, and clear integration points for MCP, memory, RAG, approvals, and
+controlled execution.
+
+* 2. ZetaX ownership
+
+The [[file:../BUILD.org][build baseline]] pairs zeta_forge v2.0.0 with zpp v2.0.0. Forge selects
+the dependency prefix for the active profile. CMake resolves the installed
+=zpp::zpp= target with =forge_find_package(zpp 2.0.0)=.
+
+- =zsa= owns deployment topology, host automation, secret distribution, and observability
+  orchestration.
+- =zpp= owns reusable C++ infrastructure and third-party wrappers shared by ZetaX projects.
+- =zeta_agent= owns agent-specific state machines, resource policy, provider mapping, tool
+  orchestration, memory semantics, and product integration.
+
+Before adding a dependency or reusable wrapper locally, inspect =zpp= and =zeta_forge=. Remote
+deployment logic belongs under =zsa/deploy/zeta_agent= when the service is ready.
+
+* 3. Runtime layers
+
+#+begin_src text
+Host / Product
+  -> Agent Loop / Run Policy / Approval / Audit
+     -> Tool Registry / Resource Manager / Memory / Knowledge
+        -> canonical provider-neutral models
+           -> model providers / MCP tools / storage adapters
+#+end_src
+
+Inference is a data-plane service. The Agent Loop, resource selection, authorization, and audit
+form the control plane. They communicate through stable C++ interfaces.
+
+* 4. Agent Loop
+
+The initial synchronous loop forwards tool schemas, calls a model provider, executes registered
+tools sequentially, appends structured tool results, and repeats within explicit model-round and
+tool-call budgets. A run owns its mutable conversation state. The host owns provider, tool, and
+resource backend lifetimes.
+
+The proposed state flow is =created -> preparing -> model_call=. A call can
+finish the run or produce a tool request. The target tool path checks policy,
+obtains approval when required, calls the tool, and feeds the structured result
+back to the model. Failure, cancellation, and budget exhaustion are terminal.
+Parallel execution belongs in the planning layer after it has established
+independence between steps.
+
+=agent_runtime= borrows the provider and tool registry. The host keeps them
+alive across the run. Providers, tools, and resource backends declare their
+thread-safety contracts. The registry returns a =shared_ptr= snapshot to
+keep the selected tool alive during the call. Each run owns its history,
+counters, and cancellation state.
+
+** Model providers
+
+=model_provider= accepts canonical requests and results. Proposed adapters
+include OpenAI-compatible HTTP, Anthropic Messages, Ollama, llama-server,
+mistral.rs, and a deterministic test provider. Adapters report model-level
+capabilities for streaming, tools, structured output, reasoning summaries,
+vision and audio, embedding and reranking, context length, and token accounting.
+Reusable HTTP, SSE, JSON, retry, and authentication plumbing belongs in zpp.
+
+** Tool authorization
+
+Planned backends include native C++, shared zpp adapters, MCP, HTTP services,
+and isolated execution. The target contract validates the schema, checks
+capabilities, obtains host consent when required, executes the selected
+backend, bounds the result, records an audit event, and only then exposes the
+result to the model. Unknown capabilities fail closed. The initial scaffold
+provides registration, lookup, invocation, and budgets. Policy, approval,
+MCP, and stronger isolation are follow-on milestones.
+
+* 5. Resource management
+
+The resource design follows the same separation used by the zeta_trader data architecture:
+canonical domain data is independent of storage and wire adapters.
+
+A resource has a stable identifier, kind, scope, generation, content hash, provenance, media type,
+metadata, and normalized content. A run consumes an immutable resource snapshot. Catalog updates
+create a new generation instead of mutating an active snapshot.
+
+Low-frequency catalog resources such as prompts, policies, skills, and knowledge manifests are
+separate from high-frequency run events such as model calls, tool calls, approvals, token usage,
+and state transitions.
+
+** Storage, snapshots, and retrieval
+
+Resource kinds include prompts, policies, skills, tool descriptors, knowledge,
+memory, sessions, and artifacts. Scope binds them to tenant, user, workspace,
+session, or agent. Provenance includes the source URI. File, SQLite, object
+storage, and remote services implement the store boundary. Local queue, NNG,
+and HTTP/MCP adapters carry resource events. Third-party storage and protocol
+types stay outside the canonical model.
+
+At run start, the host combines the manifest generation with scoped overrides
+and validated user or session resources. This creates a snapshot tied to that
+run. A later catalog generation affects later snapshots. Keep reviewed default
+prompts, policies, and manifests in =resources/=. Version small skill or
+knowledge definitions there when they are introduced. Private documents,
+personal memory, large indexes, secrets, and live sessions belong outside Git.
+
+Memory describes state and experience acquired during user and agent activity.
+Knowledge describes external, citable material that can be reindexed. The
+planned pipeline loads, normalizes, splits, embeds, retrieves within scope,
+reranks, and produces cited context. The proposed local starting point is
+SQLite metadata with a replaceable vector backend.
+
+* 6. Security and observability
+
+Model output and tool/resource content are untrusted input. Sensitive tools require capability
+policy and host approval. Secrets are injected by the host or zsa and are excluded from source,
+prompts, and logs.
+
+Runtime text logs and important structured JSONL events remain local. zsa owns external Vector,
+ClickStack, and OpenTelemetry collection. A normal subprocess is not considered a strong sandbox.
+
+The proposed rolling text and structured event outputs are
+=logs/zeta_agent.runtime.log= and =logs/zeta_agent.important.jsonl=. Important
+events record service, node, run/session/agent IDs, component, action, outcome,
+elapsed time, provider, model, tool, resource generation, and error code.
+Default records omit prompts, secrets, full tool arguments, and private
+documents. Audit covers the proposal, approval, selected capability, and
+result. Filter session, memory, and knowledge by scope.
+
+** Configuration and verification
+
+=doc/server.json= is the development configuration proposal for manifests,
+budgets, and logging. zsa owns production rendering from host, identity,
+provider, and secret state. Candidate deployments include a workstation
+with local inference, a separate inference and storage host, and hybrid
+operation. Desktop and mobile UIs connect to the host for long-lived state.
+
+The test design covers schema forwarding, result insertion, budgets,
+cancellation, and errors using deterministic doubles. Provider contract tests
+use recordings or local HTTP fixtures. Store adapters share behavior tests.
+Cover path containment, secret redaction, cross-scope retrieval, duplicate
+tool calls, and policy enforcement. Local inference, MCP, and deployment
+configuration require separate integration validation.
+
+* 7. Delivery milestones
+
+- M0: repository scaffold, minimal Agent Loop, tools, resource interfaces, CLI, tests, design.
+  This is the initial delivery scope.
+- M1: planned OpenAI-compatible providers, streaming, cancellation, timeouts, retries,
+  capability reporting, and local provider contract tests.
+- M2: schema validation, approval, audit, and MCP.
+- M3: manifest loading, immutable snapshots, file/SQLite and session event stores, memory, RAG, and citations.
+- M4: personal-agent workflows, planning, scheduling, UI integration, zsa deployment, sandboxing.

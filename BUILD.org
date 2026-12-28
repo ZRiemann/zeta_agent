@@ -6,7 +6,7 @@ Use zeta_forge v2.0.0 and zpp v2.0.0. Install Forge =deps=, then the
 zpp core package for the selected profile before configuring the CLI.
 =ZETA_INSTALL_ROOT= defaults to =~/.local/zetax=. The build selects
 =<root>/Release= or =<root>/Debug= and resolves =zpp::zpp= through
-=forge_find_package(zpp 2.0.0)=. See the [[file:readme.org::*Quick start][Debug example]].
+=forge_find_package(zpp 2.0.0)=. See the [[file:README.md::*Quick start][Debug example]].
 
 * Unified build entry
 The root entry uses =./zbuild.py <command> [deliverable ...] --profile release|debug=.
